@@ -66,3 +66,13 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+# Qt Creator
+build/
+build-*/
+*.user
+*.user.*
+.qtcreator/
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
