@@ -2,12 +2,15 @@
 #include <QPen>
 #include <QBrush>
 #include <QPainter>
-#include <algorithm>
+#include <cstdlib>
+#include <ctime>
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QSizePolicy>
+#include <QInputDialog>
+#include <QFileDialog>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -47,6 +50,27 @@ MainWindow::MainWindow(QWidget *parent)
                 startTraversal(tree.getLevelOrder());
 
             });
+    srand(time(nullptr));
+
+    connect(randomButton, &QPushButton::clicked,
+            this, &MainWindow::generateRandom);
+    connect(balanceButton, &QPushButton::clicked,
+            this, &MainWindow::balanceCurrentTree);
+    connect(zoomInButton, &QPushButton::clicked,
+            this, &MainWindow::zoomIn);
+
+    connect(zoomOutButton, &QPushButton::clicked,
+            this, &MainWindow::zoomOut);
+
+    connect(fitButton, &QPushButton::clicked,
+            this, &MainWindow::fitTree);
+    connect(saveButton, &QPushButton::clicked,
+            this, &MainWindow::saveCurrentTree);
+
+    connect(loadButton, &QPushButton::clicked,
+            this, &MainWindow::loadCurrentTree);
+
+    ui->treeView->setDragMode(QGraphicsView::ScrollHandDrag);
 }
 void MainWindow::startTraversal(vector<int> values)
 {
@@ -71,6 +95,10 @@ void MainWindow::startTraversal(vector<int> values)
     ui->searchButton->setEnabled(false);
     minButton->setEnabled(false);
     maxButton->setEnabled(false);
+    randomButton->setEnabled(false);
+    balanceButton->setEnabled(false);
+    saveButton->setEnabled(false);
+    loadButton->setEnabled(false);
 
     ui->resultLabel->setText("Traversing...");
 
@@ -104,6 +132,10 @@ void MainWindow::animateTraversal()
         ui->searchButton->setEnabled(true);
         minButton->setEnabled(true);
         maxButton->setEnabled(true);
+        randomButton->setEnabled(true);
+        balanceButton->setEnabled(true);
+        saveButton->setEnabled(true);
+        loadButton->setEnabled(true);
     }
 }
 
@@ -368,12 +400,30 @@ void MainWindow::setupLayout()
         delete ui->centralwidget->layout();
     }
 
+    // Remove fixed sizes inherited from Qt Designer.
+    QWidget* widgets[] = {
+        ui->titleLabel, ui->valueInput, ui->insertButton,
+        ui->searchButton, ui->deleteButton, ui->clearButton,
+        ui->treeView, ui->inorderButton, ui->preorderButton,
+        ui->postorderButton, ui->resultLabel
+    };
+
+    for(QWidget* widget : widgets){
+        widget->setMinimumSize(0, 0);
+        widget->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+        widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+
+    ui->centralwidget->setMinimumSize(0, 0);
+    ui->centralwidget->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+
     QVBoxLayout* mainLayout =
         new QVBoxLayout(ui->centralwidget);
 
-    mainLayout->setContentsMargins(30, 25, 30, 25);
-    mainLayout->setSpacing(18);
+    mainLayout->setContentsMargins(20, 15, 20, 15);
+    mainLayout->setSpacing(10);
 
+    ui->titleLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     mainLayout->addWidget(ui->titleLabel);
     QHBoxLayout* statsLayout = new QHBoxLayout;
     statsLayout->setSpacing(12);
@@ -389,6 +439,7 @@ void MainWindow::setupLayout()
     statsLayout->addWidget(balanceLabel);
 
     mainLayout->addLayout(statsLayout);
+
 
     QHBoxLayout* operations = new QHBoxLayout;
 
@@ -410,14 +461,38 @@ void MainWindow::setupLayout()
     extraOperations->addWidget(minButton);
     extraOperations->addWidget(maxButton);
 
+    randomButton = new QPushButton("Random Tree");
+    extraOperations->addWidget(randomButton);
+    balanceButton = new QPushButton("Balance Tree");
+
+    extraOperations->addWidget(balanceButton);
     mainLayout->addLayout(extraOperations);
+    QHBoxLayout* zoomLayout = new QHBoxLayout;
+
+    zoomInButton = new QPushButton("+ Zoom In");
+    zoomOutButton = new QPushButton("- Zoom Out");
+    fitButton = new QPushButton("Fit Tree");
+    saveButton = new QPushButton("Save Tree");
+    loadButton = new QPushButton("Load Tree");
+
+    zoomLayout->addWidget(saveButton);
+    zoomLayout->addWidget(loadButton);
+
+    zoomLayout->addStretch();
+
+    zoomLayout->addWidget(zoomOutButton);
+    zoomLayout->addWidget(fitButton);
+    zoomLayout->addWidget(zoomInButton);
+
+    mainLayout->addLayout(zoomLayout);
 
     ui->treeView->setSizePolicy(
         QSizePolicy::Expanding,
         QSizePolicy::Expanding
         );
 
-    ui->treeView->setMinimumHeight(300);
+    ui->treeView->setMinimumSize(0, 150);
+    ui->treeView->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
 
     mainLayout->addWidget(ui->treeView, 1);
 
@@ -433,12 +508,13 @@ void MainWindow::setupLayout()
 
     mainLayout->addLayout(traversals);
 
-    ui->resultLabel->setMinimumHeight(55);
+    ui->resultLabel->setMinimumHeight(40);
+    ui->resultLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     ui->resultLabel->setWordWrap(true);
 
     mainLayout->addWidget(ui->resultLabel);
 
-    setMinimumSize(750, 550);
+    setMinimumSize(850, 650);
     resize(1100, 750);
 }
 void MainWindow::setupStyle()
@@ -456,7 +532,7 @@ void MainWindow::setupStyle()
         }
 
         QLabel#titleLabel {
-            font-size: 32px;
+            font-size: 28px;
             font-weight: bold;
             padding: 8px;
         }
@@ -466,7 +542,7 @@ void MainWindow::setupStyle()
             color: #50345e;
             border: 2px solid #cdb3dd;
             border-radius: 12px;
-            padding: 12px;
+            padding: 8px;
             font-size: 16px;
         }
 
@@ -477,7 +553,7 @@ void MainWindow::setupStyle()
         QPushButton {
             border: 2px solid transparent;
             border-radius: 12px;
-            padding: 12px;
+            padding: 8px;
             font-size: 14px;
             font-weight: bold;
         }
@@ -544,17 +620,10 @@ void MainWindow::setupStyle()
             color: #37694d;
             border: 1px solid #bde4cf;
             border-radius: 12px;
-            padding: 14px;
+            padding: 8px;
             font-size: 16px;
         }
-        QLabel#resultLabel {
-            background-color: #dfeddf;
-            color: #37694d;
-            border: 1px solid #bde4cf;
-            border-radius: 12px;
-            padding: 14px;
-            font-size: 16px;
-        }
+
 
     )");
     levelOrderButton->setStyleSheet(
@@ -570,13 +639,21 @@ void MainWindow::setupStyle()
         "background-color: #ffd0b0;"
         "color: #925c39;"
         );
+    randomButton->setStyleSheet(
+        "background-color: #d8c4ef;"
+        "color: #654b7c;"
+        );
+    balanceButton->setStyleSheet(
+        "background-color: #bde4cf;"
+        "color: #37694d;"
+        );
 
     // Statistics cards
 
     nodesLabel->setStyleSheet(
         "background-color: #c9b1ed;"
         "border-radius: 12px;"
-        "padding: 18px;"
+        "padding: 10px;"
         "font-size: 16px;"
         "font-weight: bold;"
         );
@@ -584,7 +661,7 @@ void MainWindow::setupStyle()
     heightLabel->setStyleSheet(
         "background-color: #f4b3cb;"
         "border-radius: 12px;"
-        "padding: 18px;"
+        "padding: 10px;"
         "font-size: 16px;"
         "font-weight: bold;"
         );
@@ -592,7 +669,7 @@ void MainWindow::setupStyle()
     leavesLabel->setStyleSheet(
         "background-color: #ffe19a;"
         "border-radius: 12px;"
-        "padding: 18px;"
+        "padding: 10px;"
         "font-size: 16px;"
         "font-weight: bold;"
         );
@@ -600,9 +677,32 @@ void MainWindow::setupStyle()
     balanceLabel->setStyleSheet(
         "background-color: #bde4cf;"
         "border-radius: 12px;"
-        "padding: 18px;"
+        "padding: 10px;"
         "font-size: 16px;"
         "font-weight: bold;"
+        );
+    zoomInButton->setStyleSheet(
+        "background-color: #c9b1ed;"
+        "color: #593c83;"
+        );
+
+    zoomOutButton->setStyleSheet(
+        "background-color: #c9b1ed;"
+        "color: #593c83;"
+        );
+
+    fitButton->setStyleSheet(
+        "background-color: #b8ddf1;"
+        "color: #356780;"
+        );
+    saveButton->setStyleSheet(
+        "background-color: #bde4cf;"
+        "color: #37694d;"
+        );
+
+    loadButton->setStyleSheet(
+        "background-color: #ffd0b0;"
+        "color: #895a39;"
         );
 
     nodesLabel->setAlignment(Qt::AlignCenter);
@@ -686,5 +786,134 @@ void MainWindow::showMaximum()
         "Maximum value: " + QString::number(p->data)
         );
 }
+void MainWindow::generateRandom(){
 
+    bool ok;
+
+    int n = QInputDialog::getInt(
+        this,
+        "Random Tree",
+        "Number of nodes:",
+        10, 1, 100, 1, &ok
+        );
+
+    if(!ok){
+        return;
+    }
+
+    tree.generateRandomTree(n);
+
+    searching = false;
+    traversing = false;
+
+    drawTree();
+    updateStatistics();
+
+    ui->resultLabel->setText(
+        "Random tree generated successfully!"
+        );
+}
+void MainWindow::balanceCurrentTree(){
+
+    if(tree.getRoot() == nullptr){
+        ui->resultLabel->setText("Tree is empty!");
+        return;
+    }
+
+    int oldHeight = tree.height();
+
+    tree.balanceTree();
+
+    searching = false;
+    traversing = false;
+
+    drawTree();
+    updateStatistics();
+
+    ui->resultLabel->setText(
+        "Tree balanced! Height: " +
+        QString::number(oldHeight) + " -> " +
+        QString::number(tree.height())
+        );
+}
+void MainWindow::zoomIn(){
+
+    ui->treeView->scale(1.2, 1.2);
+}
+
+void MainWindow::zoomOut(){
+
+    ui->treeView->scale(1.0 / 1.2, 1.0 / 1.2);
+}
+
+void MainWindow::fitTree(){
+
+    if(tree.getRoot() != nullptr){
+
+        ui->treeView->fitInView(
+            scene->sceneRect(),
+            Qt::KeepAspectRatio
+            );
+    }
+}
+void MainWindow::saveCurrentTree(){
+
+    if(tree.getRoot() == nullptr){
+        ui->resultLabel->setText("Tree is empty!");
+        return;
+    }
+
+    QString filename = QFileDialog::getSaveFileName(
+        this,
+        "Save Tree",
+        "my_tree.txt",
+        "Text Files (*.txt)"
+        );
+
+    if(filename.isEmpty()){
+        return;
+    }
+
+    if(tree.saveTree(filename.toStdString())){
+        ui->resultLabel->setText(
+            "Tree saved successfully!"
+            );
+    }
+    else{
+        ui->resultLabel->setText(
+            "Failed to save tree!"
+            );
+    }
+}
+void MainWindow::loadCurrentTree(){
+
+    QString filename = QFileDialog::getOpenFileName(
+        this,
+        "Load Tree",
+        "",
+        "Text Files (*.txt)"
+        );
+
+    if(filename.isEmpty()){
+        return;
+    }
+
+    if(tree.loadTree(filename.toStdString())){
+
+        searching = false;
+        traversing = false;
+
+        drawTree();
+        updateStatistics();
+
+        ui->resultLabel->setText(
+            "Tree loaded successfully!"
+            );
+    }
+    else{
+        ui->resultLabel->setText(
+            "Failed to load tree!"
+            );
+    }
+}
 

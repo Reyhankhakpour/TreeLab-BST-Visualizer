@@ -6,6 +6,10 @@
 #include "Node.h"
 #include <cstdlib>
 #include "Queue.h"
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <string>
 using namespace std;
 
 class BST{
@@ -18,8 +22,101 @@ private:
             delete p;
         }
     }
+    Node* buildBalanced(vector<int>& values, int start, int end){
+
+        if(start > end){
+            return nullptr;
+        }
+
+        int mid = (start + end) / 2;
+
+        Node* p = new Node(values[mid]);
+
+        p->lchild = buildBalanced(values, start, mid - 1);
+
+        p->rchild = buildBalanced(values, mid + 1, end);
+
+        return p;
+    }
 
 public:
+    bool saveTree(string filename){
+
+        ofstream file(filename);
+
+        if(!file.is_open()){
+            return false;
+        }
+
+        vector<int> values = getPreorder();
+
+        for(int value : values){
+            file << value << " ";
+        }
+
+        file.close();
+
+        return !file.fail();
+    }
+    bool loadTree(string filename){
+
+        ifstream file(filename);
+
+        if(!file.is_open()){
+            return false;
+        }
+
+        vector<int> values;
+        int value;
+
+        while(file >> value){
+            values.push_back(value);
+        }
+
+        if(!file.eof() || file.bad()){
+            return false;
+        }
+
+        file.close();
+
+        clear();
+
+        for(int value : values){
+            insert(value);
+        }
+
+        return true;
+    }
+    void balanceTree(){
+
+        vector<int> values = getInorder();
+
+        clear();
+
+        root = buildBalanced(values, 0, (int)values.size() - 1);
+    }
+
+    void generateRandomTree(int n){
+
+        if(n <= 0 || n > 100){
+            return;
+        }
+
+        clear();
+
+        int count = 0;
+
+        while(count < n){
+
+            int value = rand() % 100;
+
+            if(!search(value)){
+                insert(value);
+                count++;
+            }
+        }
+    }
+
     void clear(){
         clear(root);
         root = nullptr;

@@ -71,11 +71,28 @@ private:
     QLabel* balanceLabel;
     QPushButton* minButton;
     QPushButton* maxButton;
+    QPushButton* zoomInButton;
+    QPushButton* zoomOutButton;
+    QPushButton* fitButton;
+    QPushButton* saveButton;
+    QPushButton* loadButton;
+
+    void saveCurrentTree();
+    void loadCurrentTree();
+
+    void zoomIn();
+    void zoomOut();
+    void fitTree();
 
     void showMinimum();
     void showMaximum();
     QPushButton* levelOrderButton;
 
     void updateStatistics();
+    QPushButton* randomButton;
+    QPushButton* balanceButton;
+    void balanceCurrentTree();
+
+    void generateRandom();
 };
 #endif // MAINWINDOW_H
